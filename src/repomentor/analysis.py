@@ -45,6 +45,15 @@ class RepoSummary:
 
 
 @dataclass
+class RoadmapStep:
+    """One thing to learn, why it matters in this repository, and the files where it appears."""
+
+    topic: str
+    why: str
+    files: list[str]
+
+
+@dataclass
 class RepoAnalysis:
     """All facts collected about a repository."""
 
@@ -60,6 +69,7 @@ class RepoAnalysis:
     files: list[FileInfo]
     file_summaries: dict[str, FileSummary] = field(default_factory=dict)
     repo_summary: RepoSummary | None = None
+    roadmap: list[RoadmapStep] | None = None
 
 
 def build_analysis(repo: str, repo_path: Path, scan: ScanResult, detection: DetectionResult) -> RepoAnalysis:

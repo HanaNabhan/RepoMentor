@@ -9,7 +9,8 @@ from repomentor.ai_client import usage
 from repomentor.analysis import RepoAnalysis, build_analysis, save_analysis
 from repomentor.detector import DetectionResult, detect_frameworks
 from repomentor.fetcher import FetchError, get_repository
-from repomentor.overview import render_files_page, render_overview
+from repomentor.overview import render_files_page, render_overview, render_roadmap_page
+from repomentor.roadmap import build_roadmap
 from repomentor.scanner import ScanResult, scan_repository
 from repomentor.summarizer import summarize_files, summarize_repository
 
@@ -74,8 +75,31 @@ def print_frameworks(detection: DetectionResult) -> None:
         print(f"Could not parse {len(detection.unparsed_files)} file(s), skipped for detection: {names}")
 
 
+def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
+    """Run the AI steps in order: file summaries, repository summary, learning roadmap.
+
+    Each step needs the one before it. Returns True only if every step finished.
+    """
+    result = summarize_files(analysis.name, repo_path, analysis.files)
+    analysis.file_summaries = result.summaries
+    if not result.complete:
+        print("Repository summary skipped: file summaries are incomplete")
+        print("Learning roadmap skipped: file summaries are incomplete")
+        return False
+
+    print("Summarizing the repository")
+    analysis.repo_summary = summarize_repository(analysis)
+    if analysis.repo_summary is None:
+        print("Learning roadmap skipped: the repository summary is missing")
+        return False
+
+    print("Building the learning roadmap")
+    analysis.roadmap = build_roadmap(analysis)
+    return analysis.roadmap is not None
+
+
 def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
-    """Write analysis.json and index.md into the output folder."""
+    """Write analysis.json, index.md, files.md and, when it exists, roadmap.md into the output folder."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     analysis_path = output_dir / "analysis.json"
@@ -89,6 +113,14 @@ def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
     files_path = output_dir / "files.md"
     files_path.write_text(render_files_page(analysis), encoding="utf-8")
     print(f"Wrote {files_path}")
+
+    # An old roadmap must not stay behind when this run has none.
+    roadmap_path = output_dir / "roadmap.md"
+    if analysis.roadmap:
+        roadmap_path.write_text(render_roadmap_page(analysis), encoding="utf-8")
+        print(f"Wrote {roadmap_path}")
+    else:
+        roadmap_path.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -111,17 +143,7 @@ def main() -> None:
     ai_complete = True
     if not args.no_ai:
         print()
-        result = summarize_files(analysis.name, repo_path, analysis.files)
-        analysis.file_summaries = result.summaries
-        ai_complete = result.complete
-
-        if ai_complete:
-            print("Summarizing the repository")
-            analysis.repo_summary = summarize_repository(analysis)
-            ai_complete = analysis.repo_summary is not None
-        else:
-            print("Repository summary skipped: file summaries are incomplete")
-
+        ai_complete = run_ai_steps(analysis, repo_path)
         print(f"AI: {usage.requests} requests, {usage.cache_hits} from cache")
 
     print()

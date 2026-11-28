@@ -43,7 +43,7 @@ def render_repo_summary(analysis: RepoAnalysis) -> str:
 
 def render_at_a_glance(analysis: RepoAnalysis) -> str:
     """Key numbers in a short list."""
-    return "\n".join([
+    lines = [
         "## At a glance",
         "",
         f"- **Files:** {analysis.total_files:,}",
@@ -51,7 +51,10 @@ def render_at_a_glance(analysis: RepoAnalysis) -> str:
         f"- **Main language:** {main_language(analysis)}",
         "",
         "What each file does: [Files](files.md)",
-    ])
+    ]
+    if analysis.roadmap:
+        lines += ["", "What to learn, in order: [Learning roadmap](roadmap.md)"]
+    return "\n".join(lines)
 
 
 def main_language(analysis: RepoAnalysis) -> str:
@@ -161,3 +164,20 @@ def render_files_page(analysis: RepoAnalysis) -> str:
 def one_line(text: str) -> str:
     """Join a multi-line text into one line, so it fits in a table cell."""
     return " ".join(text.split())
+
+
+def render_roadmap_page(analysis: RepoAnalysis) -> str:
+    """Return the Markdown text of roadmap.md: what to learn, in order. Empty when there is no roadmap."""
+    if not analysis.roadmap:
+        return ""
+
+    lines = [
+        "# Learning roadmap",
+        "",
+        f"What to learn, in this order, to understand {analysis.name}. "
+        "The steps are written by AI; every file path is checked against the real repository.",
+    ]
+    for number, step in enumerate(analysis.roadmap, start=1):
+        lines += ["", f"## {number}. {step.topic}", "", step.why, "", "Where it appears:", ""]
+        lines += [f"- `{path}`" for path in step.files]
+    return "\n".join(lines) + "\n"
