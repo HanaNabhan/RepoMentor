@@ -54,6 +54,16 @@ class RoadmapStep:
 
 
 @dataclass
+class Snippet:
+    """A piece of real code from a file. The AI picks the line range; the text is cut from the file."""
+
+    label: str
+    start_line: int
+    end_line: int
+    text: str
+
+
+@dataclass
 class RepoAnalysis:
     """All facts collected about a repository."""
 
@@ -70,6 +80,7 @@ class RepoAnalysis:
     file_summaries: dict[str, FileSummary] = field(default_factory=dict)
     repo_summary: RepoSummary | None = None
     roadmap: list[RoadmapStep] | None = None
+    snippets: dict[str, list[Snippet]] = field(default_factory=dict)
 
 
 def build_analysis(repo: str, repo_path: Path, scan: ScanResult, detection: DetectionResult) -> RepoAnalysis:

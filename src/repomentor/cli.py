@@ -12,6 +12,7 @@ from repomentor.fetcher import FetchError, get_repository
 from repomentor.overview import render_files_page, render_overview, render_roadmap_page
 from repomentor.roadmap import build_roadmap
 from repomentor.scanner import ScanResult, scan_repository
+from repomentor.snippets import find_snippets
 from repomentor.summarizer import summarize_files, summarize_repository
 
 PROGRAM_NAME = "RepoMentor"
@@ -76,7 +77,7 @@ def print_frameworks(detection: DetectionResult) -> None:
 
 
 def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
-    """Run the AI steps in order: file summaries, repository summary, learning roadmap.
+    """Run the AI steps in order: file summaries, repository summary, learning roadmap, core snippets.
 
     Each step needs the one before it. Returns True only if every step finished.
     """
@@ -85,17 +86,25 @@ def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
     if not result.complete:
         print("Repository summary skipped: file summaries are incomplete")
         print("Learning roadmap skipped: file summaries are incomplete")
+        print("Core snippets skipped: file summaries are incomplete")
         return False
 
     print("Summarizing the repository")
     analysis.repo_summary = summarize_repository(analysis)
     if analysis.repo_summary is None:
         print("Learning roadmap skipped: the repository summary is missing")
+        print("Core snippets skipped: the repository summary is missing")
         return False
 
     print("Building the learning roadmap")
     analysis.roadmap = build_roadmap(analysis)
-    return analysis.roadmap is not None
+    if analysis.roadmap is None:
+        print("Core snippets skipped: the learning roadmap is missing")
+        return False
+
+    snippet_result = find_snippets(analysis.name, repo_path, analysis.files)
+    analysis.snippets = snippet_result.snippets
+    return snippet_result.complete
 
 
 def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
