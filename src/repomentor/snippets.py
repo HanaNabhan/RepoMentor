@@ -1,7 +1,4 @@
 """Ask the AI where the core code of each file is, then cut the real code out of the file.
-
-The AI only returns line ranges and labels. The snippet text always comes from the file itself,
-never from the AI, and it is cut from the same text the AI saw, so the line numbers always match.
 """
 
 from dataclasses import dataclass, field
@@ -54,17 +51,21 @@ class SnippetResult:
     complete: bool = True
 
 
-def find_snippets(repo_name: str, repo_path: Path, files: list[FileInfo]) -> SnippetResult:
-    """Find core snippets for every non-empty code file. If the AI fails, return what was finished so far.
+def select_files(files: list[FileInfo]) -> list[FileInfo]:
+    """Return the files the AI reads line by line: non-empty code files, without notebooks.
 
     Notebooks are skipped: the AI sees only their code cells, so its line numbers would not match the file.
     """
-    code_files = [
+    return [
         file
         for file in files
         if is_code_language(file.language) and file.lines > 0 and Path(file.path).suffix != ".ipynb"
     ]
-    batches = make_batches(repo_path, code_files)
+
+
+def find_snippets(repo_name: str, repo_path: Path, files: list[FileInfo]) -> SnippetResult:
+    """Find core snippets for every selected file. If the AI fails, return what was finished so far."""
+    batches = make_batches(repo_path, select_files(files))
     result = SnippetResult()
 
     for number, batch in enumerate(batches, start=1):

@@ -11,6 +11,7 @@ from repomentor.detector import DetectionResult, detect_frameworks
 from repomentor.fetcher import FetchError, get_repository
 from repomentor.overview import render_files_page, render_overview, render_roadmap_page
 from repomentor.roadmap import build_roadmap
+from repomentor.review import review_files
 from repomentor.scanner import ScanResult, scan_repository
 from repomentor.snippets import find_snippets
 from repomentor.summarizer import summarize_files, summarize_repository
@@ -76,35 +77,44 @@ def print_frameworks(detection: DetectionResult) -> None:
         print(f"Could not parse {len(detection.unparsed_files)} file(s), skipped for detection: {names}")
 
 
+STEP_NAMES = ["Repository summary", "Learning roadmap", "Core snippets", "Code review"]
+
+
+def skip_steps(reason: str, first_skipped: int) -> bool:
+    """Print which AI steps are skipped and why. Always returns False (the AI part did not finish)."""
+    for name in STEP_NAMES[first_skipped:]:
+        print(f"{name} skipped: {reason}")
+    return False
+
+
 def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
-    """Run the AI steps in order: file summaries, repository summary, learning roadmap, core snippets.
+    """Run the AI steps in order: file summaries, repository summary, roadmap, snippets, code review.
 
     Each step needs the one before it. Returns True only if every step finished.
     """
     result = summarize_files(analysis.name, repo_path, analysis.files)
     analysis.file_summaries = result.summaries
     if not result.complete:
-        print("Repository summary skipped: file summaries are incomplete")
-        print("Learning roadmap skipped: file summaries are incomplete")
-        print("Core snippets skipped: file summaries are incomplete")
-        return False
+        return skip_steps("file summaries are incomplete", 0)
 
     print("Summarizing the repository")
     analysis.repo_summary = summarize_repository(analysis)
     if analysis.repo_summary is None:
-        print("Learning roadmap skipped: the repository summary is missing")
-        print("Core snippets skipped: the repository summary is missing")
-        return False
+        return skip_steps("the repository summary is missing", 1)
 
     print("Building the learning roadmap")
     analysis.roadmap = build_roadmap(analysis)
     if analysis.roadmap is None:
-        print("Core snippets skipped: the learning roadmap is missing")
-        return False
+        return skip_steps("the learning roadmap is missing", 2)
 
     snippet_result = find_snippets(analysis.name, repo_path, analysis.files)
     analysis.snippets = snippet_result.snippets
-    return snippet_result.complete
+    if not snippet_result.complete:
+        return skip_steps("core snippets are incomplete", 3)
+
+    review_result = review_files(analysis.name, repo_path, analysis.files)
+    analysis.reviews = review_result.reviews
+    return review_result.complete
 
 
 def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:

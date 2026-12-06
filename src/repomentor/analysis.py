@@ -64,6 +64,17 @@ class Snippet:
 
 
 @dataclass
+class Finding:
+    """One review finding. It points to a real line; the AI's claim about that line was checked."""
+
+    line: int
+    code: str
+    kind: str  # "issue" or "improvement"
+    severity: str  # "low", "medium" or "high"
+    explanation: str
+
+
+@dataclass
 class RepoAnalysis:
     """All facts collected about a repository."""
 
@@ -81,6 +92,7 @@ class RepoAnalysis:
     repo_summary: RepoSummary | None = None
     roadmap: list[RoadmapStep] | None = None
     snippets: dict[str, list[Snippet]] = field(default_factory=dict)
+    reviews: dict[str, list[Finding]] = field(default_factory=dict)
 
 
 def build_analysis(repo: str, repo_path: Path, scan: ScanResult, detection: DetectionResult) -> RepoAnalysis:
