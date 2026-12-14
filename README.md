@@ -4,7 +4,9 @@ RepoMentor analyzes any GitHub repository and explains it the way a senior engin
 
 It collects facts with plain code first, then asks an AI model to explain them, and checks every answer against the real files before writing anything.
 
-**Status:** early development, version 0.1.0. The command-line tool works end to end today; the website, learning roadmap and code review are in progress. See [Release plan](#release-plan).
+**Live demo:** [RepoMentor documenting its own repository](https://hananabhan.github.io/RepoMentor/)
+
+**Status:** early development, version 0.1.0. The command-line tool, the learning roadmap, core snippets, code review and the website all work end to end. Automatic publishing on every push is being tested. See [Release plan](#release-plan).
 
 ---
 
@@ -15,10 +17,10 @@ It collects facts with plain code first, then asks an AI model to explain them, 
 - [Installation](#installation)
 - [Usage](#usage)
 - [Output files](#output-files)
+- [Website and automation](#website-and-automation)
 - [Design principles](#design-principles)
 - [Project structure](#project-structure)
 - [Release plan](#release-plan)
-- [Known limitations](#known-limitations)
 
 ---
 
@@ -31,10 +33,16 @@ It collects facts with plain code first, then asks an AI model to explain them, 
 | Problems found without AI | Libraries imported but never declared, files that could not be parsed | No | Available |
 | File summaries | What each code file does, grouped by role (core, tests, utilities, and so on) | Yes | Available |
 | Repository summary | What the project is, how it works, and which files to read first | Yes | Available |
-| Learning roadmap | What to learn, in order, to understand the repository | Yes | Planned |
-| Core snippets | Key code cut from the real files with line numbers, never generated | Yes | Planned |
-| Code review and probable issues | Suggestions and likely bugs, each pointing to a real line | Yes | Planned |
-| Website | All pages published with MkDocs on GitHub Pages, updated on every push | No | Planned |
+| Learning roadmap | What to learn, in order, to understand the repository, with the files where each topic appears | Yes | Available |
+| Core snippets | Up to three key pieces of code per file, cut from the real file with line numbers, never generated | Yes | Available |
+| Code review and probable issues | Findings that each point to a real line and quote the code on it | Yes | Available |
+| One page per file | Explanation, core snippets and review for every summarized file | No | Available |
+| Website | All pages built with MkDocs (Material theme), with a sidebar that mirrors the repository tree | No | Available |
+| Automatic publishing | A GitHub Action rebuilds the site and publishes it to GitHub Pages on every push | Yes, cached | In testing |
+
+### How the code review is checked
+
+The AI lists findings; it never decides that a file is good. A finding is kept only if its line exists and the code the AI quoted is really on that line. A file with no kept findings is shown as "No changes suggested". RepoMentor can check what the AI reports, but it cannot find problems the AI misses. Snippets and review do not cover notebooks yet.
 
 ---
 
@@ -46,17 +54,22 @@ flowchart TD
     B --> C["scanner.py<br/>files, languages, line counts"]
     C --> D["detector.py<br/>frameworks with evidence"]
     D --> E{"--no-ai?"}
-    E -- "no" --> F["summarizer.py<br/>file summaries in batches,<br/>then a repository summary"]
-    E -- "yes" --> G
-    F --> G["Output folder<br/>analysis.json, index.md, files.md"]
+    E -- "no" --> F["summarizer.py<br/>file summaries, then a repository summary"]
+    F --> R["roadmap.py<br/>learning roadmap"]
+    R --> S["snippets.py<br/>core snippets cut from real lines"]
+    S --> V["review.py<br/>findings checked against real lines"]
+    E -- "yes" --> P
+    V --> P["pages.py and site.py<br/>one page per file, sidebar, mkdocs.yml"]
+    P --> G["Output folder<br/>analysis.json, docs, mkdocs.yml"]
+    G --> W["mkdocs build<br/>static website"]
 
     classDef facts fill:#E1F5EE,stroke:#0F6E56,color:#085041
     classDef ai fill:#EEEDFE,stroke:#534AB7,color:#3C3489
-    class B,C,D facts
-    class F ai
+    class B,C,D,P facts
+    class F,R,S,V ai
 ```
 
-Green steps collect facts with ordinary code and always run. The purple step is the only one that calls the AI. If the AI fails, for example because the daily quota is used up, the facts are still written.
+Green steps use ordinary code and always run. Purple steps call the AI, one after the other, and each needs the one before it. If the AI fails, for example because the daily quota is used up, the facts and the pages built from them are still written, and a rerun continues from the cache.
 
 ### One AI request, step by step
 
@@ -96,7 +109,7 @@ cd RepoMentor
 python -m venv .venv
 .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[docs]"
 ```
 
 macOS and Linux:
@@ -107,8 +120,10 @@ cd RepoMentor
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[docs]"
 ```
+
+The `docs` extra installs MkDocs and the Material theme, which are only needed to build the website. For the command-line tool alone, use `python -m pip install -e .`.
 
 ### Set the API key
 
@@ -161,12 +176,29 @@ Tooling           GitHub Actions  .github/workflows/lock.yaml
 Summarizing files: batch 1 of 9
 ...
 Summarizing the repository
-AI: 10 requests, 0 from cache
+Building the learning roadmap
+Finding core snippets: batch 1 of 9
+...
+Reviewing code: batch 1 of 9
+...
+AI: 29 requests, 0 from cache
 
 Wrote repomentor-output\analysis.json
-Wrote repomentor-output\index.md
-Wrote repomentor-output\files.md
+Wrote repomentor-output\docs\index.md
+Wrote repomentor-output\docs\files.md
+Wrote 107 file pages in repomentor-output\docs\file-pages
+Wrote repomentor-output\docs\roadmap.md
+Wrote repomentor-output\mkdocs.yml
+Build the website: mkdocs build --strict -f repomentor-output\mkdocs.yml
 ```
+
+### View the website
+
+```cmd
+mkdocs serve -f repomentor-output\mkdocs.yml
+```
+
+Open http://127.0.0.1:8000. To build the static files instead, run `mkdocs build --strict -f repomentor-output\mkdocs.yml`; the site is written to `repomentor-output\site`.
 
 ### Options
 
@@ -174,7 +206,7 @@ Wrote repomentor-output\files.md
 |---|---|---|
 | `repo` | A GitHub URL such as `https://github.com/owner/name`, or a path to a local folder | required |
 | `--output FOLDER` | Where to write the results | `repomentor-output` |
-| `--no-ai` | Skip all AI steps and write only the facts | off |
+| `--no-ai` | Skip all AI steps and write only the facts (the website is still built from them) | off |
 | `--version` | Print the version and exit | |
 
 ### Environment variables
@@ -211,10 +243,17 @@ RepoMentor https://github.com/pallets/flask
 
 ```
 repomentor-output/
-  analysis.json   all collected facts and AI results, in one file
-  index.md        overview page: summary, languages, frameworks, things to check, structure
-  files.md        every file grouped by role, with what it does
+  analysis.json     all collected facts and AI results, in one file
+  mkdocs.yml        website settings and sidebar
+  docs/
+    index.md        overview page: summary, languages, frameworks, things to check, structure
+    files.md        every file grouped by role, with what it does
+    roadmap.md      the learning roadmap
+    file-pages/     one page per summarized file, in the same folder tree as the repository
+  site/             the built website (created by mkdocs build)
 ```
+
+A path part that starts with a dot, such as `.github`, is written as `dot-github` in the page address. MkDocs skips hidden names, and GitHub Pages does not publish them. The sidebar still shows the real name.
 
 `analysis.json` is the single source of truth: every page is built from it, and the AI steps read from it. It contains no timestamp, so the same repository always produces the same file.
 
@@ -228,8 +267,36 @@ repomentor-output/
 | `files` | Every scanned file with its language and line count |
 | `file_summaries` | AI summary and role for each code file |
 | `repo_summary` | AI purpose, how it works, and key files |
+| `roadmap` | Ordered learning steps, each with a topic, a reason and verified file paths |
+| `snippets` | Per file: label, start line, end line and the real code text |
+| `reviews` | Per file: findings with line, real code, kind, severity and explanation. An empty list means reviewed with nothing found; a missing file was not reviewed |
 
 Cloned repositories and AI answers are cached in your user folder, under `.repomentor`, outside the project.
+
+---
+
+## Website and automation
+
+The website is static: RepoMentor writes Markdown, MkDocs turns it into HTML, and GitHub Pages hosts the files. No server runs when someone visits it, and the API key is never exposed to visitors.
+
+The workflow in [`.github/workflows/docs.yml`](.github/workflows/docs.yml) runs on every push to `main` and from the Actions tab. It installs RepoMentor, runs it on the repository itself, builds the site with `mkdocs build --strict` and publishes it.
+
+```mermaid
+flowchart LR
+    A["Push to main"] --> B["Restore the AI cache"]
+    B --> C["RepoMentor analyzes<br/>the repository"]
+    C --> D["Save the AI cache<br/>even if the step failed"]
+    D --> E["mkdocs build --strict"]
+    E --> F["Publish to<br/>GitHub Pages"]
+```
+
+- **Cache:** the AI cache is kept between runs, so only changed files cost requests.
+- **Incomplete AI step:** the run fails and nothing is published, so the last good site stays online. The progress is saved, and re-running the workflow continues from it.
+
+One-time setup on GitHub:
+
+1. Open Settings, then Pages, and set Source to **GitHub Actions**.
+2. Open Settings, then Secrets and variables, then Actions, and add a repository secret named `GEMINI_API_KEY`.
 
 ---
 
@@ -255,14 +322,21 @@ flowchart LR
 ```
 RepoMentor/
   pyproject.toml          package settings, dependencies and the RepoMentor command
+  .github/workflows/
+    docs.yml              builds and publishes the website on every push
   src/repomentor/
     cli.py                command-line entry point; runs the steps in order
     fetcher.py            clones a GitHub URL or uses a local folder
     scanner.py            lists files, languages and line counts; skips junk
     detector.py           detects frameworks from dependency files, imports and config files
     analysis.py           the data records and analysis.json
-    overview.py           builds index.md and files.md
+    overview.py           builds index.md, files.md and roadmap.md
     summarizer.py         AI file and repository summaries
+    roadmap.py            AI learning roadmap, with file paths checked
+    snippets.py           AI picks line ranges; the code is cut from the real file
+    review.py             AI findings, kept only when the line and quoted code are real
+    pages.py              builds one page per file
+    site.py               writes mkdocs.yml and the sidebar
     ai_client.py          the only place that talks to Gemini
     ai_cache.py           saves AI answers on disk
 ```
@@ -276,7 +350,12 @@ flowchart LR
     cli --> detector
     cli --> analysis
     cli --> summarizer
+    cli --> roadmap
+    cli --> snippets
+    cli --> review
     cli --> overview
+    cli --> pages
+    cli --> site
     cli --> ai_client
     detector --> scanner
     analysis --> scanner
@@ -284,10 +363,28 @@ flowchart LR
     summarizer --> analysis
     summarizer --> ai_client
     summarizer --> scanner
+    roadmap --> analysis
+    roadmap --> ai_client
+    roadmap --> summarizer
+    snippets --> analysis
+    snippets --> ai_client
+    snippets --> scanner
+    snippets --> summarizer
+    review --> analysis
+    review --> ai_client
+    review --> scanner
+    review --> snippets
+    review --> summarizer
+    pages --> analysis
+    pages --> scanner
+    pages --> summarizer
     overview --> analysis
     overview --> detector
     overview --> scanner
     overview --> summarizer
+    overview --> pages
+    site --> analysis
+    site --> pages
     ai_client --> ai_cache
 ```
 
@@ -300,6 +397,7 @@ Every arrow points one way, with no cycles. Switching to another AI provider wou
 | `tomli` | Reads `pyproject.toml` files on Python 3.10 |
 | `google-genai` | Google's official SDK for the Gemini API |
 | `httpx` | Used directly to report network errors clearly |
+| `mkdocs`, `mkdocs-material` | Optional `docs` extra: build the website |
 
 Everything else comes from the Python standard library.
 
@@ -313,11 +411,12 @@ timeline
     section Available
         v0.1 Foundation : Repository scanner : Framework detection with evidence : analysis.json and overview page
         v0.2 AI explanations : Gemini client with structured output : Disk cache : File and repository summaries
-    section Planned
         v0.3 Learning : Learning roadmap : Core snippets from real lines
-        v0.4 Review : Code review : Probable issues on real lines
-        v0.5 Website : MkDocs site on GitHub Pages : Auto-update on every push
-        v0.6 Visuals : Facts dashboard : Module dependency graph
+        v0.4 Review : Code review : Findings on real lines : One page per file
+    section In progress
+        v0.5 Website : MkDocs site : GitHub Action that publishes on every push
+    section Planned
+        v0.6 Visuals : Compact layout and styling : Facts dashboard with charts : Module dependency graph
         v0.7 Service : FastAPI layer with background jobs
 ```
 
@@ -325,23 +424,8 @@ timeline
 |---|---|---|
 | v0.1 | Scanner, framework detection, `analysis.json`, overview page | Done |
 | v0.2 | Gemini client, cache, file and repository summaries | Done |
-| v0.3 | Learning roadmap, core snippets | Next |
-| v0.4 | Code review and probable issues | Planned |
-| v0.5 | MkDocs website, GitHub Action that regenerates and publishes it on every push | Planned |
-| v0.6 | Facts dashboard and module dependency graph (no AI) | Planned |
+| v0.3 | Learning roadmap, core snippets | Done |
+| v0.4 | Code review, findings on real lines, one page per file | Done |
+| v0.5 | MkDocs website, GitHub Action that regenerates and publishes it on every push | Website done, Action in testing |
+| v0.6 | Compact layout and styling, facts dashboard with charts, module dependency graph (no AI) | Planned |
 | v0.7 | FastAPI service (optional) | Planned |
-
----
-
-## Known limitations
-
-- Python imports are read with Python's own parser, so a file using syntax newer than the running Python is reported as unparsed rather than analyzed.
-- Framework detection from imports covers Python and notebooks; JavaScript and TypeScript projects are detected from `package.json` only.
-- On the Gemini free tier, the daily request limit can stop a large repository partway. The finished work is cached, and running the same command later continues from there.
-- On the Gemini free tier, Google's terms allow it to use submitted content to improve its products. Only analyze code you are allowed to share.
-
----
-
-## Author
-
-Built by [Hana Nabhan](https://github.com/HanaNabhan) as a portfolio project.
