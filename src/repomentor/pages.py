@@ -20,21 +20,30 @@ def has_page(analysis: RepoAnalysis, path: str) -> bool:
     return path in analysis.file_summaries
 
 
+def page_file(path: str) -> str:
+    """Return where a file's page lives inside the docs folder, for example file-pages/src/app.py.md.
+
+    A name that starts with a dot gets the prefix "dot-" instead. MkDocs skips hidden files, and
+    GitHub Pages uploads no hidden files, so a page under .github or .devcontainer would be lost.
+    """
+    parts = [f"dot-{part[1:]}" if part.startswith(".") else part for part in PurePosixPath(path).parts]
+    return f"{PAGES_DIR}/{'/'.join(parts)}.md"
+
+
 def page_link(path: str) -> str:
-    """Return the link to a file's page, relative to the output folder (for index.md, files.md, roadmap.md)."""
-    return f"{PAGES_DIR}/{quote(path)}.md"
+    """Return the link to a file's page, relative to the docs folder (for index.md, files.md, roadmap.md)."""
+    return quote(page_file(path))
 
 
 def write_file_pages(analysis: RepoAnalysis, output_dir: Path) -> int:
-    """Write one page per summarized file into output_dir/file-pages. Old pages are removed first."""
-    pages_dir = output_dir / PAGES_DIR
-    shutil.rmtree(pages_dir, ignore_errors=True)
+    """Write one page per summarized file into the file-pages folder of the docs folder. Old pages are removed first."""
+    shutil.rmtree(output_dir / PAGES_DIR, ignore_errors=True)
 
     count = 0
     for file in analysis.files:
         if not has_page(analysis, file.path):
             continue
-        page_path = pages_dir / f"{file.path}.md"
+        page_path = output_dir / page_file(file.path)
         page_path.parent.mkdir(parents=True, exist_ok=True)
         page_path.write_text(render_file_page(analysis, file), encoding="utf-8")
         count += 1

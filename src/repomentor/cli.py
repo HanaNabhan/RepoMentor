@@ -14,6 +14,7 @@ from repomentor.pages import PAGES_DIR, write_file_pages
 from repomentor.roadmap import build_roadmap
 from repomentor.review import review_files
 from repomentor.scanner import ScanResult, scan_repository
+from repomentor.site import DOCS_DIR, write_site_config
 from repomentor.snippets import find_snippets
 from repomentor.summarizer import summarize_files, summarize_repository
 
@@ -119,32 +120,37 @@ def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
 
 
 def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
-    """Write analysis.json, index.md, files.md, the file pages and, when it exists, roadmap.md."""
-    output_dir.mkdir(parents=True, exist_ok=True)
+    """Write analysis.json, mkdocs.yml and the website pages (in the docs folder) into the output folder."""
+    docs_dir = output_dir / DOCS_DIR
+    docs_dir.mkdir(parents=True, exist_ok=True)
 
     analysis_path = output_dir / "analysis.json"
     save_analysis(analysis, analysis_path)
     print(f"Wrote {analysis_path}")
 
-    index_path = output_dir / "index.md"
+    index_path = docs_dir / "index.md"
     index_path.write_text(render_overview(analysis), encoding="utf-8")
     print(f"Wrote {index_path}")
 
-    files_path = output_dir / "files.md"
+    files_path = docs_dir / "files.md"
     files_path.write_text(render_files_page(analysis), encoding="utf-8")
     print(f"Wrote {files_path}")
 
-    page_count = write_file_pages(analysis, output_dir)
+    page_count = write_file_pages(analysis, docs_dir)
     if page_count:
-        print(f"Wrote {page_count} file pages in {output_dir / PAGES_DIR}")
+        print(f"Wrote {page_count} file pages in {docs_dir / PAGES_DIR}")
 
     # An old roadmap must not stay behind when this run has none.
-    roadmap_path = output_dir / "roadmap.md"
+    roadmap_path = docs_dir / "roadmap.md"
     if analysis.roadmap:
         roadmap_path.write_text(render_roadmap_page(analysis), encoding="utf-8")
         print(f"Wrote {roadmap_path}")
     else:
         roadmap_path.unlink(missing_ok=True)
+
+    config_path = write_site_config(analysis, output_dir)
+    print(f"Wrote {config_path}")
+    print(f"Build the website: mkdocs build --strict -f {config_path}")
 
 
 def main() -> None:
