@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from repomentor.analysis import RepoAnalysis
 from repomentor.detector import Framework
+from repomentor.pages import has_page, page_link
 from repomentor.scanner import is_code_language
 from repomentor.summarizer import ROLE_TITLES
 
@@ -149,7 +150,7 @@ def render_files_page(analysis: RepoAnalysis) -> str:
             continue
         lines += ["", f"## {title}", "", "| File | Lines | What it does |", "|---|---:|---|"]
         for file, summary in rows:
-            lines.append(f"| `{cell(file.path)}` | {file.lines:,} | {cell(one_line(summary.summary))} |")
+            lines.append(f"| [`{cell(file.path)}`]({page_link(file.path)}) | {file.lines:,} | {cell(one_line(summary.summary))} |")
 
     not_summarized = [file for file in analysis.files if file.path not in analysis.file_summaries]
     if not_summarized:
@@ -179,5 +180,5 @@ def render_roadmap_page(analysis: RepoAnalysis) -> str:
     ]
     for number, step in enumerate(analysis.roadmap, start=1):
         lines += ["", f"## {number}. {step.topic}", "", step.why, "", "Where it appears:", ""]
-        lines += [f"- `{path}`" for path in step.files]
+        lines += [f"- [`{path}`]({page_link(path)})" if has_page(analysis, path) else f"- `{path}`" for path in step.files]
     return "\n".join(lines) + "\n"

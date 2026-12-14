@@ -10,6 +10,7 @@ from repomentor.analysis import RepoAnalysis, build_analysis, save_analysis
 from repomentor.detector import DetectionResult, detect_frameworks
 from repomentor.fetcher import FetchError, get_repository
 from repomentor.overview import render_files_page, render_overview, render_roadmap_page
+from repomentor.pages import PAGES_DIR, write_file_pages
 from repomentor.roadmap import build_roadmap
 from repomentor.review import review_files
 from repomentor.scanner import ScanResult, scan_repository
@@ -118,7 +119,7 @@ def run_ai_steps(analysis: RepoAnalysis, repo_path: Path) -> bool:
 
 
 def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
-    """Write analysis.json, index.md, files.md and, when it exists, roadmap.md into the output folder."""
+    """Write analysis.json, index.md, files.md, the file pages and, when it exists, roadmap.md."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     analysis_path = output_dir / "analysis.json"
@@ -132,6 +133,10 @@ def write_output(analysis: RepoAnalysis, output_dir: Path) -> None:
     files_path = output_dir / "files.md"
     files_path.write_text(render_files_page(analysis), encoding="utf-8")
     print(f"Wrote {files_path}")
+
+    page_count = write_file_pages(analysis, output_dir)
+    if page_count:
+        print(f"Wrote {page_count} file pages in {output_dir / PAGES_DIR}")
 
     # An old roadmap must not stay behind when this run has none.
     roadmap_path = output_dir / "roadmap.md"
