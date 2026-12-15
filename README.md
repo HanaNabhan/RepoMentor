@@ -6,7 +6,7 @@ It collects facts with plain code first, then asks an AI model to explain them, 
 
 **Live demo:** [RepoMentor documenting its own repository](https://hananabhan.github.io/RepoMentor/)
 
-**Status:** early development, version 0.1.0. The command-line tool, the learning roadmap, core snippets, code review and the website all work end to end. Automatic publishing on every push is being tested. See [Release plan](#release-plan).
+**Status:** early development, version 0.1.0. The command-line tool, the learning roadmap, core snippets, code review and the website all work end to end. The website is rebuilt and published automatically on every push. See [Release plan](#release-plan).
 
 ---
 
@@ -37,8 +37,8 @@ It collects facts with plain code first, then asks an AI model to explain them, 
 | Core snippets | Up to three key pieces of code per file, cut from the real file with line numbers, never generated | Yes | Available |
 | Code review and probable issues | Findings that each point to a real line and quote the code on it | Yes | Available |
 | One page per file | Explanation, core snippets and review for every summarized file | No | Available |
-| Website | All pages built with MkDocs (Material theme), with a sidebar that mirrors the repository tree | No | Available |
-| Automatic publishing | A GitHub Action rebuilds the site and publishes it to GitHub Pages on every push | Yes, cached | In testing |
+| Website | All pages built with MkDocs (Material theme, plain white styling), with a sidebar that mirrors the repository tree, summary cards, and collapsible groups, snippets and findings | No | Available |
+| Automatic publishing | A GitHub Action rebuilds the site and publishes it to GitHub Pages on every push | Yes, cached | Available |
 
 ### How the code review is checked
 
@@ -250,6 +250,7 @@ repomentor-output/
     files.md        every file grouped by role, with what it does
     roadmap.md      the learning roadmap
     file-pages/     one page per summarized file, in the same folder tree as the repository
+    stylesheets/    the site's stylesheet, written by RepoMentor
   site/             the built website (created by mkdocs build)
 ```
 
@@ -336,7 +337,7 @@ RepoMentor/
     snippets.py           AI picks line ranges; the code is cut from the real file
     review.py             AI findings, kept only when the line and quoted code are real
     pages.py              builds one page per file
-    site.py               writes mkdocs.yml and the sidebar
+    site.py               writes mkdocs.yml, the sidebar and the stylesheet
     ai_client.py          the only place that talks to Gemini
     ai_cache.py           saves AI answers on disk
 ```
@@ -413,11 +414,11 @@ timeline
         v0.2 AI explanations : Gemini client with structured output : Disk cache : File and repository summaries
         v0.3 Learning : Learning roadmap : Core snippets from real lines
         v0.4 Review : Code review : Findings on real lines : One page per file
-    section In progress
         v0.5 Website : MkDocs site : GitHub Action that publishes on every push
+    section In progress
+        v0.6 Visuals : Compact layout and plain styling (done) : Facts dashboard with charts : Module dependency graph
     section Planned
-        v0.6 Visuals : Compact layout and styling : Facts dashboard with charts : Module dependency graph
-        v0.7 Service : FastAPI layer with background jobs
+        v0.7 Online app : Paste a GitHub URL and get the site : Background jobs
 ```
 
 | Version | Content | Status |
@@ -426,6 +427,6 @@ timeline
 | v0.2 | Gemini client, cache, file and repository summaries | Done |
 | v0.3 | Learning roadmap, core snippets | Done |
 | v0.4 | Code review, findings on real lines, one page per file | Done |
-| v0.5 | MkDocs website, GitHub Action that regenerates and publishes it on every push | Website done, Action in testing |
-| v0.6 | Compact layout and styling, facts dashboard with charts, module dependency graph (no AI) | Planned |
-| v0.7 | FastAPI service (optional) | Planned |
+| v0.5 | MkDocs website, GitHub Action that regenerates and publishes it on every push | Done |
+| v0.6 | Compact layout and plain styling (done), facts dashboard with charts, module dependency graph (no AI) | In progress |
+| v0.7 | Online app: paste a GitHub URL and get the site (FastAPI, background jobs) | Planned |
