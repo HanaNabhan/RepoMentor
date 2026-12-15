@@ -5,6 +5,7 @@ Each page shows what the file does, its core snippets with real line numbers, an
 
 import re
 import shutil
+from html import escape
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
@@ -54,22 +55,22 @@ def render_file_page(analysis: RepoAnalysis, file: FileInfo) -> str:
     """Return the Markdown text of one file page."""
     summary = analysis.file_summaries[file.path]
     back_link = "../" * len(PurePosixPath(file.path).parts) + "files.md"
+    facts = (file.language, f"{file.lines:,} lines", ROLE_TITLES.get(summary.role, summary.role))
+    chips = "".join(f'<span class="rm-chip">{escape(fact)}</span>' for fact in facts)
 
     lines = [
         f"# `{file.path}`",
         "",
         f"[Back to all files]({back_link})",
         "",
-        f"- **Language:** {file.language}",
-        f"- **Lines:** {file.lines:,}",
-        f"- **Role:** {ROLE_TITLES.get(summary.role, summary.role)}",
+        chips,
         "",
         "## What this file does",
         "",
         summary.summary.strip(),
     ]
     if file.path in analysis.unparsed_files:
-        lines += ["", f"> {unparsed_note(file.path)}"]
+        lines += [""] + box("warning", "Could not be parsed", [unparsed_note(file.path)], ALWAYS_SHOWN)
 
     lines += ["", "## Core code", ""]
     lines += render_snippets(file, analysis.snippets.get(file.path, []))
@@ -88,19 +89,16 @@ def unparsed_note(path: str) -> str:
 
 
 def render_snippets(file: FileInfo, snippets: list[Snippet]) -> list[str]:
-    """Return the Markdown lines for the core snippets of one file."""
+    """Return the Markdown lines for the core snippets of one file: the first is open, the others collapsed."""
     if not snippets:
         return ["No core snippets were selected for this file."]
 
     language = PurePosixPath(file.path).suffix.lstrip(".")
     lines: list[str] = []
-    for snippet in snippets:
-        lines += [
-            f"### {snippet.label} (lines {snippet.start_line} to {snippet.end_line})",
-            "",
-            code_block(snippet.text.splitlines(), snippet.start_line, language),
-            "",
-        ]
+    for index, snippet in enumerate(snippets):
+        title = f"{snippet.label} (lines {snippet.start_line} to {snippet.end_line})"
+        body = [code_block(snippet.text.splitlines(), snippet.start_line, language)]
+        lines += box("example", title, body, OPEN if index == 0 else CLOSED) + [""]
     return lines[:-1]
 
 
@@ -108,6 +106,7 @@ def render_review(findings: list[Finding] | None, file: FileInfo) -> list[str]:
     """Return the Markdown lines for the review of one file.
 
     None means the file was not reviewed. An empty list means it was reviewed and nothing was found.
+    Findings are shown open: they are few, and they are the part a reader should not miss.
     """
     if findings is None:
         return ["Not reviewed. Notebooks are not reviewed yet, or the review step did not finish."]
@@ -115,9 +114,9 @@ def render_review(findings: list[Finding] | None, file: FileInfo) -> list[str]:
         return ["No changes suggested. The automatic review found nothing to report."]
 
     language = PurePosixPath(file.path).suffix.lstrip(".")
-    lines: list[str] = []
+    body: list[str] = []
     for finding in findings:
-        lines += [
+        body += [
             f"**Line {finding.line}: {finding.kind}, {finding.severity} severity**",
             "",
             code_block([finding.code.rstrip()], finding.line, language),
@@ -125,7 +124,25 @@ def render_review(findings: list[Finding] | None, file: FileInfo) -> list[str]:
             finding.explanation,
             "",
         ]
-    return lines[:-1]
+    kind = "warning" if any(finding.kind == "issue" for finding in findings) else "tip"
+    title = f"{len(findings)} finding" + ("" if len(findings) == 1 else "s")
+    return box(kind, title, body[:-1], OPEN)
+
+
+ALWAYS_SHOWN = "!!!"
+OPEN = "???+"
+CLOSED = "???"
+
+
+def box(kind: str, title: str, body: list[str], style: str) -> list[str]:
+    """Return a Material box: always shown (!!!), or collapsible and open (???+) or closed (???).
+
+    The body is indented four spaces, as the admonition and details extensions need.
+    """
+    lines = [f'{style} {kind} "{title.replace(chr(34), chr(39))}"', ""]
+    for text in body:
+        lines += [f"    {line}" if line else "" for line in text.split("\n")]
+    return lines
 
 
 def code_block(lines: list[str], first_line: int, language: str) -> str:

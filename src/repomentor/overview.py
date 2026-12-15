@@ -1,10 +1,11 @@
 """Build the overview page (index.md) from a repository analysis. Facts only, no AI."""
 
 from collections import defaultdict
+from html import escape
 
 from repomentor.analysis import RepoAnalysis
 from repomentor.detector import Framework
-from repomentor.pages import has_page, page_link
+from repomentor.pages import CLOSED, OPEN, box, has_page, page_link
 from repomentor.scanner import is_code_language
 from repomentor.summarizer import ROLE_TITLES
 
@@ -43,13 +44,18 @@ def render_repo_summary(analysis: RepoAnalysis) -> str:
 
 
 def render_at_a_glance(analysis: RepoAnalysis) -> str:
-    """Key numbers in a short list."""
+    """Key numbers as cards, then links to the other pages."""
+    stats = [
+        (f"{analysis.total_files:,}", "files"),
+        (f"{analysis.total_lines:,}", "lines"),
+        (main_language(analysis), "main language"),
+        (str(len({framework.name for framework in analysis.frameworks})), "frameworks and tools"),
+    ]
+    cards = "\n".join(f'<div class="rm-stat"><strong>{escape(value)}</strong><span>{label}</span></div>' for value, label in stats)
     lines = [
         "## At a glance",
         "",
-        f"- **Files:** {analysis.total_files:,}",
-        f"- **Lines:** {analysis.total_lines:,}",
-        f"- **Main language:** {main_language(analysis)}",
+        f'<div class="rm-stats">\n{cards}\n</div>',
         "",
         "What each file does: [Files](files.md)",
     ]
@@ -135,11 +141,12 @@ def cell(text: str) -> str:
 
 
 def render_files_page(analysis: RepoAnalysis) -> str:
-    """Return the Markdown text of files.md: every file, grouped by role, with its AI summary."""
+    """Return the Markdown text of files.md: every file, grouped by role, each group collapsible."""
     lines = ["# Files", ""]
     summarized = len(analysis.file_summaries)
-    lines.append(f"{summarized:,} of {analysis.total_files:,} files have an AI summary.")
+    lines.append(f"{summarized:,} of {analysis.total_files:,} files have an AI summary. Open a group to see its files.")
 
+    first_group = True
     for role, title in ROLE_TITLES.items():
         rows = [
             (file, analysis.file_summaries[file.path])
@@ -148,16 +155,19 @@ def render_files_page(analysis: RepoAnalysis) -> str:
         ]
         if not rows:
             continue
-        lines += ["", f"## {title}", "", "| File | Lines | What it does |", "|---|---:|---|"]
+        table = ["| File | Lines | What it does |", "|---|---:|---|"]
         for file, summary in rows:
-            lines.append(f"| [`{cell(file.path)}`]({page_link(file.path)}) | {file.lines:,} | {cell(one_line(summary.summary))} |")
+            table.append(f"| [`{cell(file.path)}`]({page_link(file.path)}) | {file.lines:,} | {cell(one_line(summary.summary))} |")
+        lines += [""] + box("note", f"{title} ({len(rows)} files)", ["\n".join(table)], OPEN if first_group else CLOSED)
+        first_group = False
 
     not_summarized = [file for file in analysis.files if file.path not in analysis.file_summaries]
     if not_summarized:
         note = "Documentation, configuration and data files, plus any code file the AI step did not reach."
-        lines += ["", "## Not summarized", "", note, "", "| File | Language | Lines |", "|---|---|---:|"]
+        table = ["| File | Language | Lines |", "|---|---|---:|"]
         for file in not_summarized:
-            lines.append(f"| `{cell(file.path)}` | {file.language} | {file.lines:,} |")
+            table.append(f"| `{cell(file.path)}` | {file.language} | {file.lines:,} |")
+        lines += [""] + box("note", f"Not summarized ({len(not_summarized)} files)", [note, "", "\n".join(table)], CLOSED)
 
     return "\n".join(lines) + "\n"
 

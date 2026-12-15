@@ -16,10 +16,19 @@ SETTINGS = """\
 docs_dir: docs
 theme:
   name: material
+  palette:
+    scheme: default
+    primary: white
+    accent: indigo
   features:
     - navigation.sections
+    - navigation.top
     - content.code.copy
+extra_css:
+  - stylesheets/extra.css
 markdown_extensions:
+  - admonition
+  - pymdownx.details
   - tables
   - pymdownx.highlight
   - pymdownx.superfences:
@@ -29,11 +38,68 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
 """
 
+STYLESHEET = """\
+/* Written by RepoMentor. Plain flat colors from the Material theme: no gradients, no emojis. */
+
+.md-grid { max-width: 66rem; }
+
+.md-typeset { font-size: 0.8rem; line-height: 1.6; }
+.md-typeset h1 { font-size: 1.6em; font-weight: 600; margin-bottom: 0.6em; }
+.md-typeset h2 { font-size: 1.25em; font-weight: 600; margin: 1.8em 0 0.6em; }
+.md-typeset h3 { font-size: 1.05em; margin: 1.4em 0 0.5em; }
+
+/* Small facts (language, lines, role) at the top of a file page. */
+.rm-chip {
+  display: inline-block;
+  margin: 0 0.4rem 0.4rem 0;
+  padding: 0.1rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--md-code-bg-color);
+  font-size: 0.75rem;
+}
+
+/* Key numbers on the overview page. */
+.rm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.rm-stat {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
+}
+.rm-stat strong {
+  display: block;
+  font-size: 1.4rem;
+  line-height: 1.3;
+  color: var(--md-default-fg-color);
+}
+.rm-stat span { font-size: 0.75rem; color: var(--md-default-fg-color--light); }
+
+/* Collapsible groups, snippets and findings. */
+.md-typeset details,
+.md-typeset .admonition { margin: 0.8em 0; font-size: 0.78rem; border-radius: 0.4rem; }
+.md-typeset details > summary,
+.md-typeset .admonition-title { font-weight: 600; }
+
+/* Code and tables. */
+.md-typeset pre > code { font-size: 0.75em; line-height: 1.5; }
+.md-typeset table:not([class]) { font-size: 0.75rem; width: 100%; }
+.md-typeset table:not([class]) tbody tr:nth-child(even) { background: var(--md-code-bg-color); }
+.md-typeset table:not([class]) th { font-weight: 600; }
+"""
+
 
 def write_site_config(analysis: RepoAnalysis, output_dir: Path) -> Path:
-    """Write mkdocs.yml into the output folder and return its path."""
+    """Write mkdocs.yml and the stylesheet into the output folder. Returns the path of mkdocs.yml."""
     config_path = output_dir / "mkdocs.yml"
     config_path.write_text(render_site_config(analysis), encoding="utf-8")
+
+    stylesheet_path = output_dir / DOCS_DIR / "stylesheets" / "extra.css"
+    stylesheet_path.parent.mkdir(parents=True, exist_ok=True)
+    stylesheet_path.write_text(STYLESHEET, encoding="utf-8")
     return config_path
 
 
