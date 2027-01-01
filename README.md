@@ -1,5 +1,5 @@
 # RepoMentor
-
+> **Next version:** an agentic rebuild is being planned in [RepoMentor-agents](https://github.com/HanaNabhan/RepoMentor-agents).
 RepoMentor analyzes any GitHub repository and explains it the way a senior engineer would on a new developer's first day: what the project does, how it is organized, which frameworks it uses, and what each file is for.
 
 It collects facts with plain code first, then asks an AI model to explain them, and checks every answer against the real files before writing anything.
